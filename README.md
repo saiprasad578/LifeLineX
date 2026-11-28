@@ -1,90 +1,26 @@
-# SOS Emergency Response Platform
+# LifeLineX Frontend
 
-A fresh MERN starter project for managing emergency operations. It includes a React dashboard and an Express/MongoDB API with reusable CRUD support for the currently specified modules.
+React + Vite operations dashboard for the LifeLineX SOS Emergency Response Platform.
 
-## Included modules
+## Run
 
-- Communication channels
-- Road blockage reports
-- Facility inspections
-- Incident translations
-- Transportation requests
-- Weather impact assessments
-- Operations shift schedules
-- Communication transcripts
-- Resource approval requests
-- Situation reports
-- Public announcements
-- Medical supply inventory
-- Volunteer attendance
-- Infrastructure damage assessments
-- Incident cost estimates
-- Response feedback
-- Dashboard preferences
+    npm install
+    cp .env.example .env     # set VITE_API_URL to your backend
+    npm run dev
 
-The project also includes starter authentication endpoints and role-aware middleware. Authentication is a foundation, not a production security certification.
+## What to check first
 
-## Requirements
+This frontend was written without access to the backend source, so everything that depends on its
+shape is isolated in `src/config/`. Compare these files against your backend before running:
 
-- Node.js 18+
-- MongoDB 6+ (local or Atlas)
+- `app.config.js` - API base URL, auth endpoints (`/auth/login`, `/auth/register`), token and user storage keys, and how the token is read from a login response.
+- `modules.js` - one entry per backend module with its REST `endpoint`. Set `enabled: false` or delete any module your backend does not expose. It is the single source for the sidebar, routes and module pages.
+- `incident.config.js` - status and priority enum values sent to the backend (`value`), UI labels, the field names read from incidents (`READ_KEYS`) and written to them (`WRITE_KEYS`).
 
-## Setup
+## Behaviour notes
 
-### 1. Backend
-
-```bash
-cd server
-npm install
-cp .env.example .env
-```
-
-Set `MONGO_URI` and `JWT_SECRET` in `server/.env`, then run:
-
-```bash
-npm run dev
-```
-
-The API starts at `http://localhost:5000`.
-
-### 2. Frontend
-
-In a second terminal:
-
-```bash
-cd client
-npm install
-npm run dev
-```
-
-Open the Vite URL, normally `http://localhost:5173`.
-
-## Demo account
-
-Register a user through the UI. The first registered user receives the `admin` role for local development. For a public deployment, replace this behavior with an explicit administrator provisioning process.
-
-## API
-
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- `GET /api/modules`
-- `GET /api/modules/:module`
-- `POST /api/modules/:module`
-- `GET /api/modules/:module/:id`
-- `PATCH /api/modules/:module/:id`
-- `DELETE /api/modules/:module/:id`
-
-All module endpoints except the health check require a bearer token.
-
-## Important scope note
-
-This ZIP is a fresh implementation of the modules whose specifications are available in the conversation, plus a reusable foundation. It does **not** claim that all 300 historical GitHub issues have been implemented. To implement and verify every one of those issues, their exact descriptions and the original repository are needed.
-
-## Safety and deployment
-
-This is a development starter, not a certified emergency dispatch system. Do not rely on it for real emergency response until it has undergone security review, privacy review, operational testing, load testing, backup/recovery testing, and integration with authorized emergency-service providers. Never expose sensitive incident, medical, or location data publicly.
-
-## Latest implementation update
-
-Added schema-driven modules for LifeLineX issues **#212–#236**. See [docs/ISSUES_212_236.md](docs/ISSUES_212_236.md) for the issue-to-module mapping and integration limitations.
+- Auth: token is sent as `Authorization: Bearer <token>`. A 401 on any non-auth request signs the user out.
+- Dashboard numbers are computed in the browser from the incident, resource approval and medical inventory lists. If a list cannot be loaded, its cards show "-" instead of a number.
+- Incident search, filter, sort and pagination run in the browser on the full list. If your incident collection is very large, move them to query parameters on the backend.
+- Module pages infer table columns and form fields from existing records. With no records, the form falls back to a JSON editor.
+- Updates use `PUT /<endpoint>/:id`. Change it to `PATCH` in `Incidents.jsx` and `ModulePage.jsx` if your routes use PATCH.
