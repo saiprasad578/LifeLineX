@@ -68,7 +68,7 @@ router.get("/:module", async (req, res) => {
     const page = Math.max(parseInt(req.query.page || "1", 10), 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit || "20", 10), 1), 100);
     const [items, total] = await Promise.all([
-      ModuleRecord.find({ module }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate("createdBy", "name email").populate("statusHistory.changedBy", "name email"),
+      ModuleRecord.find({ module }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).populate("createdBy", "name email"),
       ModuleRecord.countDocuments({ module })
     ]);
     res.json({ items, page, limit, total, pages: Math.ceil(total / limit) });
@@ -88,15 +88,7 @@ router.post("/:module", async (req, res) => {
       if (data[field] === undefined && rules.default !== undefined) data[field] = rules.default;
       if (rules.type === "number" && data[field] !== undefined) data[field] = Number(data[field]);
     }
-    const initialHistory = module === "roadBlockages"
-      ? [{ from: "", to: data.status || "reported", changedAt: new Date(), changedBy: req.user._id }]
-      : [];
-    const item = await ModuleRecord.create({
-      module,
-      data,
-      createdBy: req.user._id,
-      statusHistory: initialHistory
-    });
+    const item = await ModuleRecord.create({ module, data, createdBy: req.user._id });
     res.status(201).json({ item });
   } catch {
     res.status(500).json({ message: "Could not create record." });
@@ -123,33 +115,13 @@ router.patch("/:module/:id", async (req, res) => {
 
     const item = await ModuleRecord.findOne({ _id: id, module });
     if (!item) return res.status(404).json({ message: "Record not found." });
-    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
-      return res.status(400).json({ message: "Request body must be an object." });
-    }
-
-    if (module === "roadBlockages" && Object.prototype.hasOwnProperty.call(req.body, "status")) {
-      if (!["admin", "operator"].includes(req.user.role)) {
-        return res.status(403).json({ message: "You do not have permission to update incident status." });
-      }
-    }
-
     const updated = { ...item.data, ...req.body };
     const issue = validate(module, updated);
     if (issue) return res.status(400).json({ message: issue });
 
-    if (module === "roadBlockages" && req.body.status && req.body.status !== item.data.status) {
-      item.statusHistory.push({
-        from: item.data.status || "reported",
-        to: req.body.status,
-        changedAt: new Date(),
-        changedBy: req.user._id
-      });
-    }
-
     item.data = updated;
     item.updatedBy = req.user._id;
     await item.save();
-    await item.populate("statusHistory.changedBy", "name email");
     res.json({ item });
   } catch {
     res.status(500).json({ message: "Could not update record." });

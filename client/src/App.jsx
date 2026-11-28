@@ -3,7 +3,7 @@ import { api } from "./api";
 
 const fieldOverrides = {
   communicationChannels: { name: "text", incidentReference: "text", description: "textarea", members: "textarea", status: "select:active,archived" },
-  roadBlockages: { title: "text", roadName: "text", location: "text", severity: "select:low,medium,high,critical", description: "textarea", status: "select:reported,verified,in_progress,resolved,closed,cleared" },
+  roadBlockages: { title: "text", roadName: "text", location: "text", severity: "select:low,medium,high,critical", description: "textarea", status: "select:reported,verified,cleared" },
   facilityInspections: { facilityName: "text", facilityType: "text", location: "text", inspector: "text", inspectionDate: "date", result: "select:passed,needs_attention,failed", notes: "textarea" },
   translations: { incidentReference: "text", sourceLanguage: "text", targetLanguage: "text", originalText: "textarea", translatedText: "textarea", status: "select:pending_review,reviewed" },
   transportationRequests: { requester: "text", transportType: "text", pickupLocation: "text", destination: "text", passengerCount: "number", status: "select:requested,assigned,in_transit,completed,cancelled", assignedVehicle: "text" },
@@ -75,8 +75,6 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
-  const [incidentStatusFilter, setIncidentStatusFilter] = useState("");
-  const [incidentPriorityFilter, setIncidentPriorityFilter] = useState("");
 
   useEffect(() => {
     if (!sessionStorage.getItem("sos_token")) return;
@@ -133,32 +131,7 @@ function App() {
   }
 
   const current = modules.find((item) => item.key === active);
-  const filteredRecords = useMemo(() => records.filter((record) => {
-    const data = record.data || {};
-    const matchesSearch = JSON.stringify(data).toLowerCase().includes(search.toLowerCase());
-    if (active !== "roadBlockages") return matchesSearch;
-    const matchesStatus = !incidentStatusFilter || (data.status || "reported") === incidentStatusFilter;
-    const matchesPriority = !incidentPriorityFilter || data.severity === incidentPriorityFilter;
-    return matchesSearch && matchesStatus && matchesPriority;
-  }), [records, search, active, incidentStatusFilter, incidentPriorityFilter]);
-
-  const incidentStats = useMemo(() => ({
-    total: records.length,
-    reported: records.filter((record) => (record.data?.status || "reported") === "reported").length,
-    active: records.filter((record) => ["verified", "in_progress"].includes(record.data?.status)).length,
-    resolved: records.filter((record) => ["resolved", "closed", "cleared"].includes(record.data?.status)).length
-  }), [records]);
-
-  async function updateIncidentStatus(record, status) {
-    setMessage("");
-    try {
-      await api.update("roadBlockages", record._id, { status });
-      setMessage("Incident status updated successfully.");
-      await loadRecords();
-    } catch (error) {
-      setMessage(error.message);
-    }
-  }
+  const filteredRecords = useMemo(() => records.filter((record) => JSON.stringify(record.data).toLowerCase().includes(search.toLowerCase())), [records, search]);
 
   if (!user) return <AuthScreen onAuthenticated={setUser} />;
 
@@ -200,79 +173,10 @@ function App() {
           </form>
         </section>
 
-        {active === "roadBlockages" && (
-          <section className="incident-overview">
-            <div className="incident-stat-grid">
-              <article className="incident-stat"><span>Total incidents</span><strong>{incidentStats.total}</strong></article>
-              <article className="incident-stat"><span>Reported</span><strong>{incidentStats.reported}</strong></article>
-              <article className="incident-stat"><span>Being handled</span><strong>{incidentStats.active}</strong></article>
-              <article className="incident-stat"><span>Resolved / closed</span><strong>{incidentStats.resolved}</strong></article>
-            </div>
-          </section>
-        )}
-
         <section className="panel">
-          <div className="records-head">
-            <div><h2>{active === "roadBlockages" ? "Incident tracking" : "Records"}</h2><p>{filteredRecords.length} record(s) shown</p></div>
-            <div className="record-tools">
-              <input className="search" placeholder="Search records…" value={search} onChange={(e) => setSearch(e.target.value)} />
-              {active === "roadBlockages" && <>
-                <select className="filter-select" value={incidentStatusFilter} onChange={(e) => setIncidentStatusFilter(e.target.value)}>
-                  <option value="">All statuses</option>
-                  {["reported", "verified", "in_progress", "resolved", "closed", "cleared"].map((status) => <option key={status} value={status}>{labelize(status)}</option>)}
-                </select>
-                <select className="filter-select" value={incidentPriorityFilter} onChange={(e) => setIncidentPriorityFilter(e.target.value)}>
-                  <option value="">All priorities</option>
-                  {["low", "medium", "high", "critical"].map((priority) => <option key={priority} value={priority}>{labelize(priority)}</option>)}
-                </select>
-              </>}
-              <button className="secondary" onClick={loadRecords}>Refresh</button>
-            </div>
-          </div>
+          <div className="records-head"><div><h2>Records</h2><p>{filteredRecords.length} record(s) shown</p></div><div className="record-tools"><input className="search" placeholder="Search records…" value={search} onChange={(e) => setSearch(e.target.value)} /><button className="secondary" onClick={loadRecords}>Refresh</button></div></div>
           {busy ? <div className="empty">Loading records…</div> : filteredRecords.length === 0 ? <div className="empty">No records found. Add the first record using the form above.</div> :
-            <div className="record-list">
-              {filteredRecords.map((record) => {
-                const data = record.data || {};
-                const status = data.status || "reported";
-                const priority = data.severity || "medium";
-                const title = data.name || data.title || data.facilityName || data.itemName || data.requestTitle || data.responderName || data.assetName || "Record";
-                return (
-                  <article className={`record ${active === "roadBlockages" ? "incident-record" : ""}`} key={record._id}>
-                    <div className="record-main">
-                      <b>{title}</b>
-                      <p>{Object.entries(data).filter(([, value]) => value !== "" && value !== undefined && value !== null).slice(0, 5).map(([key, value]) => `${labelize(key)}: ${value}`).join(" · ")}</p>
-                      <small>Added {new Date(record.createdAt).toLocaleString()}</small>
-                      {active === "roadBlockages" && record.statusHistory?.length > 0 && (
-                        <div className="status-history">
-                          <b>Status history</b>
-                          {record.statusHistory.slice().reverse().map((entry, index) => (
-                            <small key={`${entry.changedAt}-${index}`}>
-                              {labelize(entry.from || "new")} → {labelize(entry.to)} · {new Date(entry.changedAt).toLocaleString()}
-                              {entry.changedBy?.name ? ` · ${entry.changedBy.name}` : ""}
-                            </small>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    {active === "roadBlockages" && (
-                      <div className="incident-actions">
-                        <span className={`priority-tag priority-${priority}`}>{labelize(priority)}</span>
-                        <span className={`status-tag status-${status}`}>{labelize(status)}</span>
-                        {["admin", "operator"].includes(user.role) && (
-                          <label className="status-editor">
-                            <span>Update status</span>
-                            <select value={status} onChange={(e) => updateIncidentStatus(record, e.target.value)}>
-                              {["reported", "verified", "in_progress", "resolved", "closed", "cleared"].map((option) => <option key={option} value={option}>{labelize(option)}</option>)}
-                            </select>
-                          </label>
-                        )}
-                      </div>
-                    )}
-                    {["admin","operator"].includes(user.role) && <button className="delete" onClick={() => removeRecord(record._id)}>Delete</button>}
-                  </article>
-                );
-              })}
-            </div>}
+            <div className="record-list">{filteredRecords.map((record) => <article className="record" key={record._id}><div className="record-main"><b>{record.data.name || record.data.title || record.data.facilityName || record.data.itemName || record.data.requestTitle || record.data.responderName || record.data.assetName || "Record"}</b><p>{Object.entries(record.data).filter(([, value]) => value !== "" && value !== undefined && value !== null).slice(0, 5).map(([key, value]) => `${labelize(key)}: ${value}`).join(" · ")}</p><small>Added {new Date(record.createdAt).toLocaleString()}</small></div>{["admin","operator"].includes(user.role) && <button className="delete" onClick={() => removeRecord(record._id)}>Delete</button>}</article>)}</div>}
         </section>
         <footer>Use verified information when recording an emergency. This dashboard is not a substitute for contacting local emergency services.</footer>
       </main>

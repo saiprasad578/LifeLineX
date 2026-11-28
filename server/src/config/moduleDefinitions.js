@@ -17,7 +17,7 @@ const modules = {
       location: { type: "string", required: true },
       severity: { type: "enum", values: ["low", "medium", "high", "critical"], default: "medium" },
       description: { type: "string" },
-      status: { type: "enum", values: ["reported", "verified", "in_progress", "resolved", "closed", "cleared"], default: "reported" }
+      status: { type: "enum", values: ["reported", "verified", "cleared"], default: "reported" }
     }
   },
   facilityInspections: {

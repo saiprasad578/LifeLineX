@@ -22,6 +22,5 @@ export const api = {
   modules: () => request("/modules"),
   list: (module) => request(`/modules/${module}`),
   create: (module, data) => request(`/modules/${module}`, { method: "POST", body: JSON.stringify(data) }),
-  update: (module, id, data) => request(`/modules/${module}/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   remove: (module, id) => request(`/modules/${module}/${id}`, { method: "DELETE" })
 };
