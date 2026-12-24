@@ -50,6 +50,7 @@ From the repository root:
 ```bash
 npm run install:all
 cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
 Configure `MONGO_URI` and `JWT_SECRET` in `server/.env`, then start both the backend and frontend together:
@@ -83,6 +84,7 @@ npm run dev
 ```bash
 cd client
 npm install
+cp .env.example .env
 npm run dev
 ```
 
